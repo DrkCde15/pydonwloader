@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PyDownloader Pro | Premium Media Downloader</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .glass {
+            background: rgba(31, 41, 55, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .progress-glow {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+        }
+        .gradient-text {
+            background: linear-gradient(90deg, #ff4d4d, #f97316);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-[#0f172a] text-slate-200 min-h-screen flex flex-col items-center justify-center p-6">
+
+    <div class="mb-10 text-center">
+        <h1 class="text-5xl font-extrabold tracking-tight mb-3">
+            <i class="fa-brands fa-python text-blue-400 mr-2"></i><span class="gradient-text">PyDownloader</span>
+        </h1>
+        <p class="text-slate-400 font-light text-lg">A ferramenta definitiva para baixar mídia com Python</p>
+    </div>
+
+    <div class="glass p-8 rounded-3xl shadow-2xl w-full max-w-2xl transition-all duration-500">
+        
+        <div class="relative mb-8">
+            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
+                <i class="fa-solid fa-link"></i>
+            </div>
+            <input type="text" id="url" placeholder="Cole o link do vídeo aqui..." 
+                class="w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-900/50 border border-gray-700 focus:ring-2 focus:ring-red-500 focus:outline-none transition-all text-white placeholder-slate-500 shadow-inner">
+        </div>
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+            <button onclick="sendDownload('mp4')" id="btn-mp4" 
+                class="group relative flex items-center justify-center gap-3 bg-gradient-to-br from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 py-4 rounded-2xl font-bold transition-all shadow-lg hover:shadow-red-500/20 active:scale-95">
+                <i class="fa-solid fa-film text-xl group-hover:rotate-12 transition-transform"></i>
+                <span>Baixar Vídeo MP4</span>
+            </button>
+            
+            <button onclick="sendDownload('mp3')" id="btn-mp3" 
+                class="group relative flex items-center justify-center gap-3 bg-gradient-to-br from-slate-700 to-slate-800 hover:from-slate-600 hover:to-slate-700 py-4 rounded-2xl font-bold transition-all shadow-lg active:scale-95">
+                <i class="fa-solid fa-music text-xl group-hover:animate-bounce transition-transform"></i>
+                <span>Baixar Áudio MP3</span>
+            </button>
+        </div>
+
+        <div id="status-area" class="space-y-4">
+            <div id="progress-container" class="hidden">
+                <div class="flex justify-between items-end mb-2">
+                    <span id="status-text" class="text-sm font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-circle-notch animate-spin text-red-500"></i>
+                        Processando...
+                    </span>
+                    <span id="percent-text" class="text-2xl font-black text-red-500">0%</span>
+                </div>
+                <div class="w-full bg-gray-900 rounded-full h-4 overflow-hidden shadow-inner">
+                    <div id="progress-bar" class="progress-glow bg-gradient-to-r from-red-600 to-orange-500 h-full rounded-full transition-all duration-300 w-0"></div>
+                </div>
+            </div>
+
+            <div id="result" class="hidden">
+                <a id="download-anchor" href="#" class="flex items-center justify-center gap-3 w-full bg-emerald-600 hover:bg-emerald-500 py-5 rounded-2xl font-bold text-white shadow-xl shadow-emerald-900/20 transition-all animate-pulse">
+                    <i class="fa-solid fa-cloud-arrow-down text-2xl"></i>
+                    <span>DOWNLOAD CONCLUÍDO</span>
+                </a>
+                <p id="video-title" class="text-center mt-3 text-sm text-slate-400 italic truncate px-4"></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-12 grid grid-cols-3 gap-8 text-center text-slate-500 text-xs">
+        <div class="flex flex-col items-center gap-2">
+            <i class="fa-solid fa-bolt text-lg text-orange-500"></i>
+            <span>ALTA VELOCIDADE</span>
+        </div>
+        <div class="flex flex-col items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-lg text-blue-500"></i>
+            <span>SEM ANÚNCIOS</span>
+        </div>
+        <div class="flex flex-col items-center gap-2">
+            <i class="fa-solid fa-file-audio text-lg text-emerald-500"></i>
+            <span>CONVERSÃO HQ</span>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const progressBar = document.getElementById('progress-bar');
+        const percentText = document.getElementById('percent-text');
+        const progressContainer = document.getElementById('progress-container');
+        const result = document.getElementById('result');
+        const videoTitle = document.getElementById('video-title');
+
+        function sendDownload(type) {
+            const url = document.getElementById('url').value;
+            if (!url) {
+                alert("Por favor, cole um link válido!");
+                return;
+            }
+
+            // UI Reset
+            progressContainer.classList.remove('hidden');
+            result.classList.add('hidden');
+            progressBar.style.width = '0%';
+            percentText.innerText = '0%';
+            
+            socket.emit('start_download', { url: url, format: type });
+        }
+
+        socket.on('progress', function(data) {
+            // Garante que o número seja tratado como float e limita entre 0 e 100
+            let p = parseFloat(data.percentage);
+            
+            if (isNaN(p)) p = 0;
+            if (p > 100) p = 100; // Trava em 100% caso o log venha estranho
+
+            // Arredonda para 1 casa decimal para o texto
+            const formattedPercent = p.toFixed(1);
+
+            progressBar.style.width = p + '%';
+            percentText.innerText = formattedPercent + '%';
+        });
+        socket.on('complete', function(data) {
+            progressContainer.classList.add('hidden');
+            result.classList.remove('hidden');
+            document.getElementById('download-anchor').href = data.download_link;
+            videoTitle.innerText = data.title;
+        });
+
+        socket.on('error', function(data) {
+            alert(data.message);
+            progressContainer.classList.add('hidden');
+        });
+    </script>
+</body>
+</html>
